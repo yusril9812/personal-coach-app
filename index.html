@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Coach App</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#0d0f14;--bg2:#151821;--bg3:#1c2030;--bg4:#232840;
+    --text:#e8eaf0;--text2:#9ba3c0;--text3:#5a6280;
+    --accent:#6c72ff;--accent2:#4facfe;--accent3:#f093fb;
+    --green:#43e97b;--orange:#fa8231;--red:#fc5c65;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+    --radius:12px;--radius2:8px;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh;display:flex}
+  /* Sidebar */
+  .sidebar{width:64px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:8px;position:fixed;top:0;left:0;height:100vh;z-index:10}
+  .logo{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;font-size:18px;font-weight:700;color:#fff}
+  .nav-btn{width:40px;height:40px;border-radius:var(--radius2);border:none;background:transparent;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:all .2s;position:relative}
+  .nav-btn:hover,.nav-btn.active{background:var(--bg4);color:var(--accent)}
+  .nav-btn .tooltip{position:absolute;left:52px;background:var(--bg4);color:var(--text);padding:4px 10px;border-radius:6px;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;border:1px solid var(--border2)}
+  .nav-btn:hover .tooltip{opacity:1}
+  /* Main */
+  .main{margin-left:64px;flex:1;overflow-y:auto;height:100vh}
+  .page{display:none;padding:24px;max-width:1100px;margin:0 auto}
+  .page.active{display:block}
+  /* Header */
+  .page-header{margin-bottom:24px}
+  .page-header h1{font-size:22px;font-weight:500;color:var(--text)}
+  .page-header p{font-size:14px;color:var(--text2);margin-top:4px}
+  /* Cards */
+  .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+  .card-sm{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);padding:16px}
+  /* Grid */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  /* Stat cards */
+  .stat{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);padding:14px 16px}
+  .stat-label{font-size:12px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+  .stat-val{font-size:24px;font-weight:500;color:var(--text)}
+  .stat-sub{font-size:12px;color:var(--text2);margin-top:4px}
+  .stat-sub.up{color:var(--green)}
+  .stat-sub.down{color:var(--red)}
+  /* Badge */
+  .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500}
+  .badge-blue{background:rgba(108,114,255,.15);color:#8b91ff}
+  .badge-green{background:rgba(67,233,123,.15);color:#43e97b}
+  .badge-orange{background:rgba(250,130,49,.15);color:var(--orange)}
+  .badge-red{background:rgba(252,92,101,.15);color:var(--red)}
+  .badge-purple{background:rgba(240,147,251,.15);color:var(--accent3)}
+  /* Progress */
+  .progress-bar{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-top:8px}
+  .progress-fill{height:100%;border-radius:3px;transition:width .6s ease}
+  /* Strava connect button */
+  .btn{padding:10px 20px;border-radius:var(--radius2);border:none;cursor:pointer;font-size:14px;font-weight:500;transition:all .2s}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{opacity:.85}
+  .btn-strava{background:#fc4c02;color:#fff;display:flex;align-items:center;gap:8px}
+  .btn-strava:hover{opacity:.85}
+  .btn-ghost{background:var(--bg4);color:var(--text);border:1px solid var(--border2)}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+  /* Activity list */
+  .activity-item{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .activity-item:last-child{border-bottom:none}
+  .act-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  .act-run{background:rgba(67,233,123,.15);color:var(--green)}
+  .act-ride{background:rgba(79,172,254,.15);color:var(--accent2)}
+  .act-swim{background:rgba(240,147,251,.15);color:var(--accent3)}
+  .act-weight{background:rgba(250,130,49,.15);color:var(--orange)}
+  .act-info{flex:1}
+  .act-name{font-size:14px;font-weight:500;color:var(--text)}
+  .act-meta{font-size:12px;color:var(--text2);margin-top:2px}
+  .act-stats{text-align:right}
+  .act-dist{font-size:14px;font-weight:500;color:var(--text)}
+  .act-time{font-size:12px;color:var(--text2)}
+  /* Zone donut */
+  .zone-row{display:flex;align-items:center;gap:10px;margin:6px 0}
+  .zone-bar-wrap{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+  .zone-bar{height:100%;border-radius:4px}
+  .zone-label{font-size:12px;color:var(--text2);min-width:56px}
+  .zone-pct{font-size:12px;color:var(--text);min-width:32px;text-align:right}
+  /* Chat */
+  .chat-area{display:flex;flex-direction:column;gap:12px;margin-bottom:16px;max-height:420px;overflow-y:auto;padding-right:4px}
+  .chat-msg{display:flex;gap:10px;align-items:flex-start}
+  .chat-msg.user{flex-direction:row-reverse}
+  .chat-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+  .avatar-coach{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+  .avatar-user{background:var(--bg4);color:var(--text2)}
+  .chat-bubble{max-width:75%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.5}
+  .bubble-coach{background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-top-left-radius:4px}
+  .bubble-user{background:var(--accent);color:#fff;border-top-right-radius:4px}
+  .chat-input-wrap{display:flex;gap:10px;align-items:center}
+  .chat-input{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:24px;padding:10px 16px;color:var(--text);font-size:14px;outline:none}
+  .chat-input:focus{border-color:var(--accent)}
+  .chat-send{width:38px;height:38px;border-radius:50%;background:var(--accent);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:opacity .2s}
+  .chat-send:hover{opacity:.85}
+  /* Calendar */
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px}
+  .cal-day-name{text-align:center;font-size:11px;color:var(--text3);padding:4px 0}
+  .cal-day{min-height:52px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);padding:6px;cursor:pointer;transition:border-color .2s}
+  .cal-day:hover{border-color:var(--accent)}
+  .cal-day.today{border-color:var(--accent);background:rgba(108,114,255,.08)}
+  .cal-day.has-session::after{content:'';display:block;width:6px;height:6px;background:var(--green);border-radius:50%;margin:4px auto 0}
+  .cal-day-num{font-size:12px;color:var(--text2);text-align:center}
+  .cal-session{font-size:10px;color:var(--accent);margin-top:3px;line-height:1.3}
+  /* Goals */
+  .goal-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+  .goal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .goal-title{font-size:15px;font-weight:500}
+  .goal-target{font-size:13px;color:var(--text2)}
+  /* Upload zone */
+  .upload-zone{border:2px dashed var(--border2);border-radius:var(--radius);padding:32px;text-align:center;cursor:pointer;transition:border-color .2s}
+  .upload-zone:hover{border-color:var(--accent)}
+  .upload-zone i{font-size:32px;color:var(--text3);margin-bottom:8px}
+  /* Typing indicator */
+  .typing{display:flex;gap:4px;padding:8px 14px;background:var(--bg3);border:1px solid var(--border2);border-radius:16px;border-top-left-radius:4px;width:fit-content}
+  .typing span{width:6px;height:6px;background:var(--text3);border-radius:50%;animation:bounce .9s infinite}
+  .typing span:nth-child(2){animation-delay:.15s}
+  .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+  /* Strava modal */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+  .modal-overlay.show{display:flex}
+  .modal{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:28px;max-width:400px;width:90%}
+  .modal h2{font-size:18px;font-weight:500;margin-bottom:8px}
+  .modal p{font-size:14px;color:var(--text2);margin-bottom:20px;line-height:1.5}
+  input[type=text],input[type=password]{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius2);padding:10px 14px;color:var(--text);font-size:14px;outline:none;margin-bottom:12px}
+  input:focus{border-color:var(--accent)}
+  /* HRV gauge */
+  .hrv-gauge{text-align:center;padding:16px 0}
+  .hrv-val{font-size:42px;font-weight:300;color:var(--green)}
+  .hrv-label{font-size:12px;color:var(--text3);margin-top:4px}
+  .hrv-status{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px;background:rgba(67,233,123,.1);border-radius:20px;font-size:13px;color:var(--green)}
+  /* Section title */
+  .section-title{font-size:13px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+  /* Divider */
+  .divider{height:1px;background:var(--border);margin:20px 0}
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:var(--bg)}
+  ::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="logo">PC</div>
+  <button class="nav-btn active" onclick="showPage('dashboard')" id="nav-dashboard">
+    <i class="ti ti-home"></i><span class="tooltip">Dashboard</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('training')" id="nav-training">
+    <i class="ti ti-run"></i><span class="tooltip">Training Log</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('goals')" id="nav-goals">
+    <i class="ti ti-target"></i><span class="tooltip">Goals</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('schedule')" id="nav-schedule">
+    <i class="ti ti-calendar"></i><span class="tooltip">Jadwal Sesi</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('coach')" id="nav-coach">
+    <i class="ti ti-message-chatbot"></i><span class="tooltip">AI Coach</span>
+  </button>
+  <div style="flex:1"></div>
+  <button class="nav-btn" onclick="showModal('strava-modal')">
+    <i class="ti ti-brand-strava"></i><span class="tooltip">Strava Connect</span>
+  </button>
+</nav>
+
+<!-- Pages -->
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <h1>Dashboard</h1>
+    <p>Selamat datang kembali! Berikut ringkasan minggu ini.</p>
+  </div>
+
+  <!-- Connect banner if not connected -->
+  <div id="connect-banner" class="card" style="margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;border-color:rgba(252,76,2,.3)">
+    <div>
+      <p style="font-size:14px;font-weight:500">Hubungkan Strava kamu</p>
+      <p style="font-size:13px;color:var(--text2);margin-top:2px">Tarik data latihan otomatis dari Strava</p>
+    </div>
+    <button class="btn btn-strava" onclick="showModal('strava-modal')">
+      <i class="ti ti-brand-strava"></i> Connect Strava
+    </button>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid4" style="margin-bottom:20px">
+    <div class="stat">
+      <div class="stat-label">Volume Minggu Ini</div>
+      <div class="stat-val">8.4 <span style="font-size:14px;color:var(--text2)">jam</span></div>
+      <div class="stat-sub up"><i class="ti ti-trending-up" style="font-size:11px"></i> +12% vs minggu lalu</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Jarak Total</div>
+      <div class="stat-val">47.2 <span style="font-size:14px;color:var(--text2)">km</span></div>
+      <div class="stat-sub up"><i class="ti ti-trending-up" style="font-size:11px"></i> +5.3 km</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">HRV Hari Ini</div>
+      <div class="stat-val" style="color:var(--green)">68 <span style="font-size:14px;color:var(--text2)">ms</span></div>
+      <div class="stat-sub" style="color:var(--green)">Ready to train</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Load Score</div>
+      <div class="stat-val">324 <span style="font-size:14px;color:var(--text2)">TSS</span></div>
+      <div class="stat-sub down"><i class="ti ti-trending-down" style="font-size:11px"></i> Dalam batas aman</div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-bottom:20px">
+    <!-- Weekly volume chart -->
+    <div class="card">
+      <div class="section-title">Volume 8 Minggu Terakhir</div>
+      <div style="position:relative;height:180px">
+        <canvas id="volumeChart" aria-label="Volume latihan 8 minggu terakhir">Volume latihan mingguan dalam jam.</canvas>
+      </div>
+    </div>
+
+    <!-- Training zones -->
+    <div class="card">
+      <div class="section-title">Distribusi Zona Latihan (Bulan Ini)</div>
+      <div style="margin-top:8px">
+        <div class="zone-row">
+          <span class="zone-label" style="font-size:11px">Z1 Recovery</span>
+          <div class="zone-bar-wrap"><div class="zone-bar" style="width:15%;background:#43e97b"></div></div>
+          <span class="zone-pct">15%</span>
+        </div>
+        <div class="zone-row">
+          <span class="zone-label" style="font-size:11px">Z2 Aerobic</span>
+          <div class="zone-bar-wrap"><div class="zone-bar" style="width:65%;background:#4facfe"></div></div>
+          <span class="zone-pct">65%</span>
+        </div>
+        <div class="zone-row">
+          <span class="zone-label" style="font-size:11px">Z3 Tempo</span>
+          <div class="zone-bar-wrap"><div class="zone-bar" style="width:8%;background:#f093fb"></div></div>
+          <span class="zone-pct">8%</span>
+        </div>
+        <div class="zone-row">
+          <span class="zone-label" style="font-size:11px">Z4 Threshold</span>
+          <div class="zone-bar-wrap"><div class="zone-bar" style="width:9%;background:#fa8231"></div></div>
+          <span class="zone-pct">9%</span>
+        </div>
+        <div class="zone-row">
+          <span class="zone-label" style="font-size:11px">Z5 VO2max</span>
+          <div class="zone-bar-wrap"><div class="zone-bar" style="width:3%;background:#fc5c65"></div></div>
+          <span class="zone-pct">3%</span>
+        </div>
+        <div style="margin-top:12px;padding:10px;background:rgba(67,233,123,.08);border-radius:var(--radius2);border:1px solid rgba(67,233,123,.2)">
+          <p style="font-size:12px;color:var(--green)"><i class="ti ti-check" style="font-size:13px"></i> Sesuai model Polarized Training Seiler — 80% low / 20% high intensity</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent activities -->
+  <div class="card">
+    <div class="section-title">Aktivitas Terakhir</div>
+    <div class="activity-item">
+      <div class="act-icon act-run"><i class="ti ti-run"></i></div>
+      <div class="act-info">
+        <div class="act-name">Easy Aerobic Run</div>
+        <div class="act-meta"><span class="badge badge-green">Z2</span> &nbsp;Hari ini · Strava</div>
+      </div>
+      <div class="act-stats">
+        <div class="act-dist">12.4 km</div>
+        <div class="act-time">1:02:14 · 138 bpm</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="act-icon act-weight"><i class="ti ti-barbell"></i></div>
+      <div class="act-info">
+        <div class="act-name">Upper Body Strength</div>
+        <div class="act-meta"><span class="badge badge-orange">Strength</span> &nbsp;Kemarin · COROS</div>
+      </div>
+      <div class="act-stats">
+        <div class="act-dist">62 min</div>
+        <div class="act-time">RPE 7/10</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="act-icon act-ride"><i class="ti ti-bike"></i></div>
+      <div class="act-info">
+        <div class="act-name">Long Ride — Endurance</div>
+        <div class="act-meta"><span class="badge badge-blue">Z2</span> &nbsp;2 hari lalu · Strava</div>
+      </div>
+      <div class="act-stats">
+        <div class="act-dist">64.1 km</div>
+        <div class="act-time">2:18:40 · 141 bpm</div>
+      </div>
+    </div>
+    <div class="activity-item">
+      <div class="act-icon act-run"><i class="ti ti-run"></i></div>
+      <div class="act-info">
+        <div class="act-name">Interval Run — VO2max</div>
+        <div class="act-meta"><span class="badge badge-red">Z5</span> &nbsp;4 hari lalu · Strava</div>
+      </div>
+      <div class="act-stats">
+        <div class="act-dist">9.8 km</div>
+        <div class="act-time">52:10 · 172 bpm</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TRAINING LOG -->
+<div class="page" id="page-training">
+  <div class="page-header">
+    <h1>Training Log</h1>
+    <p>Data dari Strava + upload file COROS</p>
+  </div>
+
+  <div class="grid2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="section-title">Strava — Data Otomatis</div>
+      <div id="strava-status" style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--bg3);border-radius:var(--radius2);border:1px solid var(--border)">
+        <i class="ti ti-brand-strava" style="font-size:24px;color:#fc4c02"></i>
+        <div>
+          <p style="font-size:14px;font-weight:500">Belum terhubung</p>
+          <p style="font-size:12px;color:var(--text2)">Klik untuk authorize Strava</p>
+        </div>
+        <button class="btn btn-strava" style="margin-left:auto;padding:7px 14px;font-size:13px" onclick="connectStrava()">Connect</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title">COROS — Upload File</div>
+      <div class="upload-zone" onclick="document.getElementById('coros-file').click()">
+        <div><i class="ti ti-cloud-upload" style="font-size:28px;display:block;color:var(--text3);margin-bottom:8px"></i></div>
+        <p style="font-size:14px;color:var(--text2)">Upload file .fit atau .gpx</p>
+        <p style="font-size:12px;color:var(--text3);margin-top:4px">Klik atau drag & drop</p>
+        <input type="file" id="coros-file" accept=".fit,.gpx" style="display:none" onchange="handleFileUpload(this)">
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly summary -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="section-title">Ringkasan Bulan Ini — Mei 2026</div>
+    <div class="grid4" style="margin-top:8px">
+      <div class="stat"><div class="stat-label">Lari</div><div class="stat-val">89.4<span style="font-size:14px;color:var(--text2)"> km</span></div><div class="stat-sub">12 sesi</div></div>
+      <div class="stat"><div class="stat-label">Sepeda</div><div class="stat-val">213<span style="font-size:14px;color:var(--text2)"> km</span></div><div class="stat-sub">6 sesi</div></div>
+      <div class="stat"><div class="stat-label">Strength</div><div class="stat-val">14<span style="font-size:14px;color:var(--text2)"> sesi</span></div><div class="stat-sub">18.4 jam</div></div>
+      <div class="stat"><div class="stat-label">Total Volume</div><div class="stat-val">34.2<span style="font-size:14px;color:var(--text2)"> jam</span></div><div class="stat-sub up">+8% vs April</div></div>
+    </div>
+  </div>
+
+  <!-- Activity log -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div class="section-title" style="margin-bottom:0">Semua Aktivitas</div>
+      <div style="display:flex;gap:8px">
+        <select style="background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:var(--radius2);padding:6px 10px;font-size:13px">
+          <option>Semua jenis</option><option>Lari</option><option>Sepeda</option><option>Strength</option>
+        </select>
+        <select style="background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:var(--radius2);padding:6px 10px;font-size:13px">
+          <option>Mei 2026</option><option>April 2026</option><option>Maret 2026</option>
+        </select>
+      </div>
+    </div>
+    <div id="activity-log">
+      <!-- populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- GOALS -->
+<div class="page" id="page-goals">
+  <div class="page-header">
+    <h1>Goals & Progress</h1>
+    <p>Berbasis periodisasi Bompa & Issurin — Block Periodization</p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="section-title">Mesocycle Saat Ini</div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span class="badge badge-purple" style="padding:6px 14px;font-size:13px"><i class="ti ti-progress"></i> Accumulation Block</span>
+      <span style="font-size:13px;color:var(--text2)">Minggu 3 dari 4 &nbsp;·&nbsp; Fokus: volume aerobik + strength hypertrophy</span>
+      <div style="margin-left:auto;display:flex;gap:6px">
+        <span class="badge badge-blue">Seiler 80/20</span>
+        <span class="badge badge-orange">Bompa Block</span>
+      </div>
+    </div>
+    <div class="progress-bar" style="margin-top:14px;height:8px">
+      <div class="progress-fill" style="width:75%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-top:6px">75% selesai · Transmutation block mulai 1 Juni</p>
+  </div>
+
+  <!-- Goals -->
+  <div class="goal-card">
+    <div class="goal-header">
+      <div>
+        <span class="goal-title"><i class="ti ti-run" style="color:var(--green);margin-right:6px"></i>Half Marathon Sub-1:45</span>
+        <span class="badge badge-blue" style="margin-left:8px">Q3 2026</span>
+      </div>
+      <span class="goal-target">Current best: 1:52:14</span>
+    </div>
+    <div style="display:flex;gap:16px;font-size:13px;color:var(--text2);margin-bottom:8px">
+      <span><i class="ti ti-arrow-right"></i> Target pace: 4:59/km</span>
+      <span><i class="ti ti-arrow-right"></i> Saat ini: 5:18/km</span>
+      <span><i class="ti ti-arrow-right"></i> Gap: 19 detik/km</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:62%;background:var(--green)"></div>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-top:5px">62% menuju target</p>
+  </div>
+
+  <div class="goal-card">
+    <div class="goal-header">
+      <div>
+        <span class="goal-title"><i class="ti ti-barbell" style="color:var(--orange);margin-right:6px"></i>Back Squat 120 kg</span>
+        <span class="badge badge-orange" style="margin-left:8px">Q2 2026</span>
+      </div>
+      <span class="goal-target">1RM saat ini: 102.5 kg</span>
+    </div>
+    <div style="display:flex;gap:16px;font-size:13px;color:var(--text2);margin-bottom:8px">
+      <span><i class="ti ti-arrow-right"></i> Progress: +7.5 kg dalam 8 minggu</span>
+      <span><i class="ti ti-arrow-right"></i> Estimasi: ~6 minggu lagi</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:85%;background:var(--orange)"></div>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-top:5px">85% menuju target</p>
+  </div>
+
+  <div class="goal-card">
+    <div class="goal-header">
+      <div>
+        <span class="goal-title"><i class="ti ti-bike" style="color:var(--accent2);margin-right:6px"></i>FTP 280 Watt</span>
+        <span class="badge badge-blue" style="margin-left:8px">Q4 2026</span>
+      </div>
+      <span class="goal-target">FTP saat ini: 241 W</span>
+    </div>
+    <div style="display:flex;gap:16px;font-size:13px;color:var(--text2);margin-bottom:8px">
+      <span><i class="ti ti-arrow-right"></i> W/kg: 3.2 → target 3.7</span>
+      <span><i class="ti ti-arrow-right"></i> +39W diperlukan</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" style="width:40%;background:var(--accent2)"></div>
+    </div>
+    <p style="font-size:12px;color:var(--text3);margin-top:5px">40% menuju target</p>
+  </div>
+
+  <div style="margin-top:16px">
+    <button class="btn btn-ghost" onclick="alert('Form tambah goal akan hadir segera!')"><i class="ti ti-plus"></i> Tambah Goal Baru</button>
+  </div>
+</div>
+
+<!-- SCHEDULE -->
+<div class="page" id="page-schedule">
+  <div class="page-header">
+    <h1>Jadwal Sesi Coaching</h1>
+    <p>Mei 2026</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="section-title">Kalender</div>
+      <div class="cal-grid">
+        <div class="cal-day-name">Sen</div><div class="cal-day-name">Sel</div><div class="cal-day-name">Rab</div><div class="cal-day-name">Kam</div><div class="cal-day-name">Jum</div><div class="cal-day-name">Sab</div><div class="cal-day-name">Min</div>
+      </div>
+      <div class="cal-grid" id="calendar-grid">
+        <!-- generated by JS -->
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title">Sesi Mendatang</div>
+        <div class="activity-item">
+          <div class="act-icon" style="background:rgba(108,114,255,.15);color:var(--accent)"><i class="ti ti-video"></i></div>
+          <div class="act-info">
+            <div class="act-name">Check-in Mingguan</div>
+            <div class="act-meta">Kamis, 22 Mei · 19:00 WIB</div>
+          </div>
+          <span class="badge badge-blue">Besok</span>
+        </div>
+        <div class="activity-item">
+          <div class="act-icon" style="background:rgba(240,147,251,.15);color:var(--accent3)"><i class="ti ti-clipboard-check"></i></div>
+          <div class="act-info">
+            <div class="act-name">Review Mesocycle</div>
+            <div class="act-meta">Sabtu, 31 Mei · 10:00 WIB</div>
+          </div>
+          <span class="badge badge-purple">10 hari</span>
+        </div>
+        <div class="activity-item">
+          <div class="act-icon" style="background:rgba(67,233,123,.15);color:var(--green)"><i class="ti ti-chart-line"></i></div>
+          <div class="act-info">
+            <div class="act-name">Performance Test</div>
+            <div class="act-meta">Sabtu, 7 Juni · 09:00 WIB</div>
+          </div>
+          <span class="badge badge-green">17 hari</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Catatan Sesi Terakhir</div>
+        <div style="background:var(--bg3);border-radius:var(--radius2);padding:12px;font-size:13px;color:var(--text2);line-height:1.6;border:1px solid var(--border)">
+          <p style="color:var(--text);font-weight:500;margin-bottom:6px">15 Mei 2026 — Check-in</p>
+          Focus minggu ini: menaikkan volume Z2 run ke 45 km/minggu. HRV trend bagus, boleh tambah 1 sesi easy ride. Strength: tetap program hypertrophy, belum masuk strength phase.
+        </div>
+        <button class="btn btn-ghost" style="margin-top:12px;width:100%;font-size:13px"><i class="ti ti-plus"></i> Tambah Catatan Sesi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI COACH -->
+<div class="page" id="page-coach">
+  <div class="page-header">
+    <h1>AI Coach</h1>
+    <p>Berbasis periodisasi Bompa · Polarized Training Seiler · HR Zone & HRV</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="display:flex;flex-direction:column;height:600px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border)">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:#fff">AI</div>
+        <div>
+          <p style="font-size:14px;font-weight:500">Coach AI</p>
+          <p style="font-size:12px;color:var(--green)">● Online</p>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <span class="badge badge-purple" style="font-size:10px">Bompa</span>
+          <span class="badge badge-blue" style="font-size:10px">Seiler 80/20</span>
+          <span class="badge badge-orange" style="font-size:10px">HRV-based</span>
+        </div>
+      </div>
+
+      <div class="chat-area" id="chat-area">
+        <div class="chat-msg">
+          <div class="chat-avatar avatar-coach">AI</div>
+          <div class="chat-bubble bubble-coach">Halo! Saya AI Coach kamu. Saya memiliki akses ke data latihan kamu dan menggunakan pendekatan ilmiah berbasis periodisasi Bompa, polarized training Seiler, dan monitoring HRV. Ada yang ingin kamu diskusikan tentang program latihan kamu?</div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+          <button class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="sendQuickMsg('Bagaimana distribusi zona latihanku minggu ini?')">Zona latihan minggu ini</button>
+          <button class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="sendQuickMsg('Apakah saya siap latihan keras hari ini berdasarkan HRV saya?')">Cek readiness HRV</button>
+          <button class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="sendQuickMsg('Jelaskan program periodisasi saya saat ini')">Program periodisasi</button>
+        </div>
+        <div class="chat-input-wrap">
+          <input type="text" class="chat-input" id="chat-input" placeholder="Tanya coach kamu..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="chat-send" onclick="sendChat()"><i class="ti ti-send"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title">Status Tubuh Hari Ini</div>
+        <div class="hrv-gauge">
+          <div class="hrv-val">68</div>
+          <div class="hrv-label">HRV (ms)</div>
+          <div class="hrv-status"><i class="ti ti-check"></i> Ready to Train</div>
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;justify-content:space-around;text-align:center">
+          <div><div style="font-size:18px;font-weight:500">58</div><div style="font-size:11px;color:var(--text3)">RHR (bpm)</div></div>
+          <div><div style="font-size:18px;font-weight:500">7h 20m</div><div style="font-size:11px;color:var(--text3)">Tidur</div></div>
+          <div><div style="font-size:18px;font-weight:500;color:var(--orange)">6</div><div style="font-size:11px;color:var(--text3)">Fatigue (1-10)</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Rekomendasi Hari Ini</div>
+        <div style="background:rgba(67,233,123,.06);border:1px solid rgba(67,233,123,.2);border-radius:var(--radius2);padding:12px;margin-bottom:10px">
+          <p style="font-size:13px;font-weight:500;color:var(--green)"><i class="ti ti-run"></i> Easy Aerobic Run</p>
+          <p style="font-size:12px;color:var(--text2);margin-top:4px">60-75 menit di Z2 (130-145 bpm). HRV bagus, cocok untuk volume aerobik.</p>
+        </div>
+        <div style="background:rgba(108,114,255,.06);border:1px solid rgba(108,114,255,.2);border-radius:var(--radius2);padding:12px">
+          <p style="font-size:13px;font-weight:500;color:var(--accent)"><i class="ti ti-barbell"></i> Lower Body Strength</p>
+          <p style="font-size:12px;color:var(--text2);margin-top:4px">Squat + RDL + Lunges. 4x8-10 reps @ 70-75% 1RM. Hypertrophy phase.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- Strava Modal -->
+<div class="modal-overlay" id="strava-modal">
+  <div class="modal">
+    <h2><i class="ti ti-brand-strava" style="color:#fc4c02"></i> Hubungkan Strava</h2>
+    <p>Otorisasi akun Strava kamu untuk menarik data latihan secara otomatis. Kamu akan diarahkan ke halaman Strava untuk login.</p>
+    <div style="background:var(--bg3);border-radius:var(--radius2);padding:12px;margin-bottom:16px;font-size:13px;color:var(--text2)">
+      <p><i class="ti ti-info-circle" style="color:var(--accent)"></i> Client ID: <strong style="color:var(--text)">227884</strong></p>
+      <p style="margin-top:4px">Pastikan redirect URI sudah didaftarkan di Strava API settings kamu.</p>
+    </div>
+    <input type="text" id="redirect-uri" placeholder="Redirect URI (contoh: http://localhost:3000)" value="http://localhost">
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-strava" style="flex:1" onclick="connectStrava()"><i class="ti ti-brand-strava"></i> Authorize Strava</button>
+      <button class="btn btn-ghost" onclick="closeModal('strava-modal')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STRAVA_CLIENT_ID = '227884';
+const COACH_SYSTEM_PROMPT = `Kamu adalah AI personal coach yang ahli dan berdedikasi. Kamu menggunakan pendekatan ilmiah berikut:
+
+1. PERIODISASI (Tudor Bompa & Vladimir Issurin): Block periodization dengan fase Accumulation, Transmutation, dan Realization. Merencanakan mesocycle dan macrocycle secara sistematis.
+
+2. POLARIZED TRAINING (Stephen Seiler): 80% latihan di intensitas rendah (Z1-Z2), 20% di intensitas tinggi (Z4-Z5). Hindari "gray zone" (Z3) yang terlalu banyak.
+
+3. HEART RATE ZONE & HRV: Monitoring readiness harian via HRV. Zona HR berbasis threshold pribadi. Penyesuaian intensitas berdasarkan data biologis.
+
+4. HYBRID ATHLETE FOCUS: Menggabungkan endurance (lari, sepeda) dan strength training (hypertrophy → strength → power) tanpa interferensi adaptasi.
+
+Data latihan pengguna saat ini:
+- HRV hari ini: 68ms (Ready to Train)
+- RHR: 58 bpm
+- Volume minggu ini: 8.4 jam, 47.2 km
+- Distribusi zona: 15% Z1, 65% Z2, 8% Z3, 9% Z4, 3% Z5 (sudah sesuai polarized)
+- Mesocycle: Accumulation Block, minggu 3 dari 4
+- Goals: Half Marathon Sub-1:45, Back Squat 120kg, FTP 280W
+
+Jawab dalam Bahasa Indonesia. Berikan saran yang spesifik, berbasis data, dan ilmiah. Referensikan paper atau konsep ilmiah saat relevan.`;
+
+// Navigation
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+}
+
+// Modal
+function showModal(id){document.getElementById(id).classList.add('show')}
+function closeModal(id){document.getElementById(id).classList.remove('show')}
+document.querySelectorAll('.modal-overlay').forEach(m=>{
+  m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')});
+});
+
+// Strava OAuth
+function connectStrava(){
+  const redirectUri=document.getElementById('redirect-uri')?.value||'http://localhost';
+  const scope='read,activity:read_all';
+  const url=`https://www.strava.com/oauth/authorize?client_id=${STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&approval_prompt=auto&scope=${scope}`;
+  window.open(url,'_blank');
+  closeModal('strava-modal');
+  // Update UI to show "pending"
+  const banner=document.getElementById('connect-banner');
+  if(banner){banner.style.borderColor='rgba(250,130,49,.3)';banner.querySelector('p').textContent='Menunggu otorisasi Strava...'}
+}
+
+// Volume Chart
+function initCharts(){
+  const ctx=document.getElementById('volumeChart');
+  if(!ctx)return;
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['W1','W2','W3','W4','W5','W6','W7','W8'],
+      datasets:[
+        {label:'Endurance',data:[5.2,6.1,4.8,7.3,6.8,7.1,7.9,8.4],backgroundColor:'rgba(79,172,254,.7)',borderRadius:4},
+        {label:'Strength',data:[1.8,2.1,1.5,2.0,2.2,2.0,2.1,2.3],backgroundColor:'rgba(250,130,49,.7)',borderRadius:4}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{stacked:true,grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#5a6280',font:{size:11}}},
+        y:{stacked:true,grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#5a6280',font:{size:11},callback:v=>v+'h'}}
+      }
+    }
+  });
+}
+
+// Activity log
+const activities=[
+  {type:'run',name:'Easy Aerobic Run',date:'Hari ini',source:'Strava',badge:'badge-green',zone:'Z2',dist:'12.4 km',time:'1:02:14 · 138 bpm'},
+  {type:'weight',name:'Upper Body Strength',date:'Kemarin',source:'COROS',badge:'badge-orange',zone:'Strength',dist:'62 min',time:'RPE 7/10'},
+  {type:'ride',name:'Long Ride — Endurance',date:'2 hari lalu',source:'Strava',badge:'badge-blue',zone:'Z2',dist:'64.1 km',time:'2:18:40 · 141 bpm'},
+  {type:'run',name:'Interval Run — VO2max',date:'4 hari lalu',source:'Strava',badge:'badge-red',zone:'Z5',dist:'9.8 km',time:'52:10 · 172 bpm'},
+  {type:'ride',name:'Recovery Spin',date:'5 hari lalu',source:'Strava',badge:'badge-green',zone:'Z1',dist:'28.3 km',time:'58:20 · 118 bpm'},
+  {type:'weight',name:'Lower Body Strength',date:'6 hari lalu',source:'COROS',badge:'badge-orange',zone:'Strength',dist:'70 min',time:'RPE 8/10'},
+];
+function initActivityLog(){
+  const el=document.getElementById('activity-log');
+  if(!el)return;
+  const icons={run:'ti-run',weight:'ti-barbell',ride:'ti-bike',swim:'ti-swimming'};
+  const iconClasses={run:'act-run',weight:'act-weight',ride:'act-ride',swim:'act-swim'};
+  el.innerHTML=activities.map(a=>`
+    <div class="activity-item">
+      <div class="act-icon ${iconClasses[a.type]||'act-run'}"><i class="ti ${icons[a.type]||'ti-run'}"></i></div>
+      <div class="act-info">
+        <div class="act-name">${a.name}</div>
+        <div class="act-meta"><span class="badge ${a.badge}">${a.zone}</span> &nbsp;${a.date} · ${a.source}</div>
+      </div>
+      <div class="act-stats">
+        <div class="act-dist">${a.dist}</div>
+        <div class="act-time">${a.time}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// Calendar
+function initCalendar(){
+  const grid=document.getElementById('calendar-grid');
+  if(!grid)return;
+  const sessions={22:'Check-in',31:'Review',1:'Test'};
+  // May 2026 starts on Friday (index 4 in Mon-Sun week)
+  const startDay=4;
+  const totalDays=31;
+  let html='';
+  for(let i=0;i<startDay;i++) html+=`<div></div>`;
+  for(let d=1;d<=totalDays;d++){
+    const isToday=d===21;
+    const hasSession=sessions[d];
+    html+=`<div class="cal-day${isToday?' today':''}${hasSession?' has-session':''}">
+      <div class="cal-day-num">${d}</div>
+      ${hasSession?`<div class="cal-session">${hasSession}</div>`:''}
+    </div>`;
+  }
+  grid.innerHTML=html;
+}
+
+// File upload handler
+function handleFileUpload(input){
+  if(input.files&&input.files[0]){
+    const f=input.files[0];
+    alert(`File "${f.name}" berhasil dipilih (${(f.size/1024).toFixed(1)} KB). Parsing COROS data akan segera diproses.`);
+  }
+}
+
+// Chat
+const chatHistory=[];
+async function sendChat(){
+  const input=document.getElementById('chat-input');
+  const msg=input.value.trim();
+  if(!msg)return;
+  input.value='';
+  appendMsg('user',msg);
+  chatHistory.push({role:'user',content:msg});
+  showTyping();
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:COACH_SYSTEM_PROMPT,
+        messages:chatHistory
+      })
+    });
+    const data=await res.json();
+    removeTyping();
+    const reply=data.content?.map(c=>c.text||'').join('')||'Maaf, terjadi kesalahan. Coba lagi.';
+    appendMsg('coach',reply);
+    chatHistory.push({role:'assistant',content:reply});
+  }catch(e){
+    removeTyping();
+    appendMsg('coach','Koneksi bermasalah. Pastikan aplikasi berjalan dengan benar.');
+  }
+}
+function sendQuickMsg(msg){
+  document.getElementById('chat-input').value=msg;
+  sendChat();
+}
+function appendMsg(role,text){
+  const area=document.getElementById('chat-area');
+  const isUser=role==='user';
+  const div=document.createElement('div');
+  div.className=`chat-msg${isUser?' user':''}`;
+  div.innerHTML=`
+    <div class="chat-avatar ${isUser?'avatar-user':'avatar-coach'}">${isUser?'Saya':'AI'}</div>
+    <div class="chat-bubble ${isUser?'bubble-user':'bubble-coach'}">${text.replace(/\n/g,'<br>')}</div>
+  `;
+  area.appendChild(div);
+  area.scrollTop=area.scrollHeight;
+}
+function showTyping(){
+  const area=document.getElementById('chat-area');
+  const div=document.createElement('div');
+  div.className='chat-msg';div.id='typing-indicator';
+  div.innerHTML=`<div class="chat-avatar avatar-coach">AI</div><div class="typing"><span></span><span></span><span></span></div>`;
+  area.appendChild(div);
+  area.scrollTop=area.scrollHeight;
+}
+function removeTyping(){
+  const t=document.getElementById('typing-indicator');
+  if(t)t.remove();
+}
+
+// Init
+window.onload=()=>{
+  initCharts();
+  initActivityLog();
+  initCalendar();
+};
+</script>
+</body>
+</html>
