@@ -265,6 +265,7 @@
   <!-- Recent activities -->
   <div class="card">
     <div class="section-title">Aktivitas Terakhir</div>
+    <div id="dash-activities">
     <div class="activity-item">
       <div class="act-icon act-run"><i class="ti ti-run"></i></div>
       <div class="act-info">
@@ -308,6 +309,7 @@
         <div class="act-dist">9.8 km</div>
         <div class="act-time">52:10 · 172 bpm</div>
       </div>
+    </div>
     </div>
   </div>
 </div>
@@ -706,13 +708,97 @@ function updateStravaUI(athlete){
 
 async function loadStravaActivities(){
   if(!stravaAccessToken)return;
+  const el=document.getElementById('activity-log');
+  if(el) el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--text2);font-size:13px"><i class="ti ti-loader" style="font-size:20px;display:block;margin-bottom:8px"></i>Memuat data dari Strava...</div>`;
+
+  // Also update dashboard activities section
+  const dashActs=document.getElementById('dash-activities');
+  if(dashActs) dashActs.innerHTML=`<div style="padding:16px;text-align:center;color:var(--text2);font-size:13px">Memuat aktivitas terbaru dari Strava...</div>`;
+
   try{
-    const res=await fetch('https://www.strava.com/api/v3/athlete/activities?per_page=20',{
+    // First get athlete info
+    const athleteRes=await fetch('https://www.strava.com/api/v3/athlete',{
+      headers:{Authorization:'Bearer '+stravaAccessToken}
+    });
+    const athlete=await athleteRes.json();
+    if(athlete.id) updateStravaUI(athlete);
+
+    // Then get activities
+    const res=await fetch('https://www.strava.com/api/v3/athlete/activities?per_page=20&page=1',{
       headers:{Authorization:'Bearer '+stravaAccessToken}
     });
     const acts=await res.json();
-    if(Array.isArray(acts)&&acts.length>0) renderStravaActivities(acts);
-  }catch(e){console.error('Strava fetch error',e);}
+
+    if(Array.isArray(acts)&&acts.length>0){
+      renderStravaActivities(acts);
+      updateDashboardStats(acts);
+      showToast('✓ '+acts.length+' aktivitas Strava berhasil dimuat!','green');
+    } else if(Array.isArray(acts)&&acts.length===0){
+      if(el) el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--text2);font-size:13px">Belum ada aktivitas di akun Strava kamu.</div>`;
+      showToast('Strava terhubung tapi belum ada aktivitas.','orange');
+    } else {
+      // Likely an error object
+      const msg=acts.message||JSON.stringify(acts);
+      if(el) el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--red);font-size:13px">Error dari Strava: ${msg}</div>`;
+      showToast('Error: '+msg,'red');
+    }
+  }catch(e){
+    if(el) el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--red);font-size:13px">Koneksi ke Strava gagal. Coba refresh halaman.</div>`;
+    showToast('Gagal memuat data Strava.','red');
+    console.error('Strava fetch error',e);
+  }
+}
+
+function showToast(msg, color){
+  const colors={green:'rgba(67,233,123,.15)',orange:'rgba(250,130,49,.15)',red:'rgba(252,92,101,.15)'};
+  const textColors={green:'var(--green)',orange:'var(--orange)',red:'var(--red)'};
+  const t=document.createElement('div');
+  t.style.cssText=`position:fixed;bottom:24px;right:24px;background:${colors[color]||colors.green};border:1px solid ${textColors[color]||textColors.green};color:${textColors[color]||textColors.green};padding:12px 20px;border-radius:10px;font-size:14px;z-index:999;backdrop-filter:blur(8px);transition:opacity .4s`;
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),400)},4000);
+}
+
+function updateDashboardStats(acts){
+  // Calculate this week's stats from real Strava data
+  const now=new Date();
+  const weekStart=new Date(now);
+  weekStart.setDate(now.getDate()-now.getDay()+1);
+  weekStart.setHours(0,0,0,0);
+
+  const weekActs=acts.filter(a=>new Date(a.start_date_local)>=weekStart);
+  const totalDist=(weekActs.reduce((s,a)=>s+(a.distance||0),0)/1000).toFixed(1);
+  const totalTime=(weekActs.reduce((s,a)=>s+(a.moving_time||0),0)/3600).toFixed(1);
+
+  // Update stat cards if they exist
+  const statCards=document.querySelectorAll('.stat-val');
+  if(statCards.length>=2){
+    if(totalTime>0) statCards[0].innerHTML=totalTime+' <span style="font-size:14px;color:var(--text2)">jam</span>';
+    if(totalDist>0) statCards[1].innerHTML=totalDist+' <span style="font-size:14px;color:var(--text2)">km</span>';
+  }
+
+  // Update dashboard activity list
+  const dashActs=document.getElementById('dash-activities');
+  if(dashActs&&acts.length>0){
+    const typeMap={Run:'run',Ride:'ride',Swim:'swim',WeightTraining:'weight',Walk:'run'};
+    const iconMap={run:'ti-run',ride:'ti-bike',swim:'ti-swimming',weight:'ti-barbell'};
+    const classMap={run:'act-run',ride:'act-ride',swim:'act-swim',weight:'act-weight'};
+    const badgeMap={run:'badge-green',ride:'badge-blue',swim:'badge-purple',weight:'badge-orange'};
+    const zoneMap={run:'Z2',ride:'Z2',swim:'Z2',weight:'Strength'};
+    dashActs.innerHTML=acts.slice(0,4).map(a=>{
+      const t=typeMap[a.type]||'run';
+      const dist=a.distance>0?(a.distance/1000).toFixed(1)+' km':(Math.round(a.moving_time/60)+' min');
+      const dur=`${Math.floor(a.moving_time/3600)?Math.floor(a.moving_time/3600)+'h ':''}${Math.floor((a.moving_time%3600)/60)}m`;
+      const hr=a.average_heartrate?` · ${Math.round(a.average_heartrate)} bpm`:'';
+      const date=new Date(a.start_date_local).toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+      return `<div class="activity-item">
+        <div class="act-icon ${classMap[t]}"><i class="ti ${iconMap[t]}"></i></div>
+        <div class="act-info"><div class="act-name">${a.name}</div>
+        <div class="act-meta"><span class="badge ${badgeMap[t]}">${zoneMap[t]}</span> &nbsp;${date} · Strava</div></div>
+        <div class="act-stats"><div class="act-dist">${dist}</div><div class="act-time">${dur}${hr}</div></div>
+      </div>`;
+    }).join('');
+  }
 }
 
 function renderStravaActivities(acts){
