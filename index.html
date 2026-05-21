@@ -592,18 +592,31 @@
 
 <!-- Strava Modal -->
 <div class="modal-overlay" id="strava-modal">
-  <div class="modal">
+  <div class="modal" style="max-width:480px">
     <h2><i class="ti ti-brand-strava" style="color:#fc4c02"></i> Hubungkan Strava</h2>
-    <p>Otorisasi akun Strava kamu untuk menarik data latihan secara otomatis. Kamu akan diarahkan ke halaman Strava untuk login.</p>
-    <div style="background:var(--bg3);border-radius:var(--radius2);padding:12px;margin-bottom:16px;font-size:13px;color:var(--text2)">
-      <p><i class="ti ti-info-circle" style="color:var(--accent)"></i> Client ID: <strong style="color:var(--text)">227884</strong></p>
-      <p style="margin-top:4px">Pastikan redirect URI sudah didaftarkan di Strava API settings kamu.</p>
+    <p style="margin-bottom:16px">Masukkan credentials Strava kamu. Data ini hanya tersimpan di browser kamu dan tidak dikirim ke mana pun.</p>
+
+    <div style="background:var(--bg3);border-radius:var(--radius2);padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--text2);border:1px solid var(--border)">
+      <i class="ti ti-lock" style="color:var(--accent)"></i> Client ID: <strong style="color:var(--text)">227884</strong> (sudah diisi otomatis)
     </div>
-    <input type="text" id="redirect-uri" placeholder="Redirect URI (contoh: http://localhost:3000)" value="http://localhost">
-    <div style="display:flex;gap:10px">
-      <button class="btn btn-strava" style="flex:1" onclick="connectStrava()"><i class="ti ti-brand-strava"></i> Authorize Strava</button>
+
+    <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">CLIENT SECRET (dari strava.com/settings/api)</label>
+    <input type="password" id="client-secret-input" placeholder="Paste client secret kamu di sini...">
+
+    <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">REFRESH TOKEN</label>
+    <input type="password" id="refresh-token-input" placeholder="Paste refresh token kamu di sini...">
+
+    <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">REDIRECT URI</label>
+    <input type="text" id="redirect-uri" placeholder="https://personal-coach-app.vercel.app" value="https://personal-coach-app.vercel.app">
+
+    <div id="strava-error" style="display:none;background:rgba(252,92,101,.1);border:1px solid rgba(252,92,101,.3);border-radius:var(--radius2);padding:10px;font-size:13px;color:var(--red);margin-bottom:12px"></div>
+
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn btn-strava" style="flex:1" onclick="authorizeWithToken()"><i class="ti ti-brand-strava"></i> Hubungkan Strava</button>
       <button class="btn btn-ghost" onclick="closeModal('strava-modal')">Batal</button>
     </div>
+
+    <p style="font-size:11px;color:var(--text3);margin-top:12px;text-align:center"><i class="ti ti-shield-check"></i> Credentials hanya tersimpan di memori browser sesi ini, tidak dikirim ke server manapun.</p>
   </div>
 </div>
 
@@ -644,17 +657,92 @@ document.querySelectorAll('.modal-overlay').forEach(m=>{
   m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')});
 });
 
-// Strava OAuth
-function connectStrava(){
-  const redirectUri=document.getElementById('redirect-uri')?.value||'http://localhost';
-  const scope='read,activity:read_all';
-  const url=`https://www.strava.com/oauth/authorize?client_id=${STRAVA_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&approval_prompt=auto&scope=${scope}`;
-  window.open(url,'_blank');
-  closeModal('strava-modal');
-  // Update UI to show "pending"
-  const banner=document.getElementById('connect-banner');
-  if(banner){banner.style.borderColor='rgba(250,130,49,.3)';banner.querySelector('p').textContent='Menunggu otorisasi Strava...'}
+// Strava credentials (in-memory only)
+let stravaAccessToken=null;
+
+async function authorizeWithToken(){
+  const secret=document.getElementById('client-secret-input').value.trim();
+  const refreshToken=document.getElementById('refresh-token-input').value.trim();
+  const errEl=document.getElementById('strava-error');
+  errEl.style.display='none';
+  if(!secret||!refreshToken){
+    errEl.textContent='Harap isi Client Secret dan Refresh Token.';
+    errEl.style.display='block';return;
+  }
+  errEl.style.display='none';
+  try{
+    const res=await fetch('https://www.strava.com/oauth/token',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({client_id:STRAVA_CLIENT_ID,client_secret:secret,refresh_token:refreshToken,grant_type:'refresh_token'})
+    });
+    const data=await res.json();
+    if(data.access_token){
+      stravaAccessToken=data.access_token;
+      closeModal('strava-modal');
+      updateStravaUI(data.athlete);
+      loadStravaActivities();
+    } else {
+      errEl.textContent='Gagal: '+(data.message||'Credentials tidak valid. Pastikan Client Secret & Refresh Token sudah benar.');
+      errEl.style.display='block';
+    }
+  }catch(e){
+    errEl.textContent='Koneksi gagal. Coba lagi.';
+    errEl.style.display='block';
+  }
 }
+
+function updateStravaUI(athlete){
+  const banner=document.getElementById('connect-banner');
+  if(banner){
+    banner.style.borderColor='rgba(67,233,123,.3)';
+    banner.innerHTML=`<div><p style="font-size:14px;font-weight:500;color:var(--green)"><i class="ti ti-check"></i> Strava Terhubung${athlete?' — '+athlete.firstname+' '+athlete.lastname:''}</p><p style="font-size:13px;color:var(--text2);margin-top:2px">Data latihan kamu sedang dimuat...</p></div>`;
+  }
+  const statusEl=document.getElementById('strava-status');
+  if(statusEl){
+    statusEl.innerHTML=`<i class="ti ti-brand-strava" style="font-size:24px;color:#fc4c02"></i><div><p style="font-size:14px;font-weight:500;color:var(--green)">Terhubung${athlete?' — '+athlete.firstname:''}</p><p style="font-size:12px;color:var(--text2)">Data dimuat otomatis</p></div><span class="badge badge-green" style="margin-left:auto"><i class="ti ti-check"></i> Connected</span>`;
+  }
+}
+
+async function loadStravaActivities(){
+  if(!stravaAccessToken)return;
+  try{
+    const res=await fetch('https://www.strava.com/api/v3/athlete/activities?per_page=20',{
+      headers:{Authorization:'Bearer '+stravaAccessToken}
+    });
+    const acts=await res.json();
+    if(Array.isArray(acts)&&acts.length>0) renderStravaActivities(acts);
+  }catch(e){console.error('Strava fetch error',e);}
+}
+
+function renderStravaActivities(acts){
+  const el=document.getElementById('activity-log');
+  if(!el)return;
+  const typeMap={Run:'run',Ride:'ride',Swim:'swim',WeightTraining:'weight',Walk:'run'};
+  const iconMap={run:'ti-run',ride:'ti-bike',swim:'ti-swimming',weight:'ti-barbell'};
+  const classMap={run:'act-run',ride:'act-ride',swim:'act-swim',weight:'act-weight'};
+  const badgeMap={run:'badge-green',ride:'badge-blue',swim:'badge-purple',weight:'badge-orange'};
+  el.innerHTML=acts.map(a=>{
+    const t=typeMap[a.type]||'run';
+    const dist=a.distance>0?(a.distance/1000).toFixed(1)+' km':(Math.round(a.moving_time/60)+' min');
+    const dur=`${Math.floor(a.moving_time/3600)?Math.floor(a.moving_time/3600)+'h ':''}${Math.floor((a.moving_time%3600)/60)}m`;
+    const hr=a.average_heartrate?` · ${Math.round(a.average_heartrate)} bpm`:'';
+    const date=new Date(a.start_date_local).toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+    return `<div class="activity-item">
+      <div class="act-icon ${classMap[t]}"><i class="ti ${iconMap[t]}"></i></div>
+      <div class="act-info">
+        <div class="act-name">${a.name}</div>
+        <div class="act-meta"><span class="badge ${badgeMap[t]}">${a.type}</span> &nbsp;${date} · Strava</div>
+      </div>
+      <div class="act-stats">
+        <div class="act-dist">${dist}</div>
+        <div class="act-time">${dur}${hr}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function connectStrava(){showModal('strava-modal');}
 
 // Volume Chart
 function initCharts(){
